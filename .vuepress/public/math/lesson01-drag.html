@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>点积互动演示</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:transparent;color:#2b2620}
+p{margin:4px 2px;font-size:14px;line-height:1.6}
+canvas{display:block;background:#fffdf9;border:1px solid #e7ddcd;border-radius:10px;touch-action:none;width:100%}
+#readout{text-align:center;font-size:15px;margin-top:6px}
+.k{font-weight:700;color:#b35c12}
+</style></head><body>
+<p>蓝箭 <span class="k">a</span> 固定，绿箭 <span class="k">b</span> 的箭头可以拖。橙色段是 b 在 a 上的影子（投影），读数就是归一化点积——夹角的余弦。</p>
+<canvas id="cv" width="640" height="330"></canvas>
+<div id="readout">拖动绿色箭头试试</div>
+<script>
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const O={x:110,y:235},A={x:520,y:145};let B={x:430,y:55},drag=false;
+function draw(){
+ const w=cv.width,h=cv.height;ctx.clearRect(0,0,w,h);
+ ctx.strokeStyle='#eee3cf';for(let x=0;x<w;x+=34){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}for(let y=0;y<h;y+=34){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+ const ax=A.x-O.x,ay=A.y-O.y,len=Math.hypot(ax,ay),ux=ax/len,uy=ay/len;
+ const bx=B.x-O.x,by=B.y-O.y,bl=Math.hypot(bx,by)||1;
+ const t=(bx*ux+by*uy),px=O.x+ux*t,py=O.y+uy*t;
+ const cosv=(bx*ux+by*uy)/bl,ang=Math.acos(Math.max(-1,Math.min(1,cosv)))*180/Math.PI;
+ function arrow(x1,y1,x2,y2,color,lw){ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=lw;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();const a=Math.atan2(y2-y1,x2-x1);ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-12*Math.cos(a-0.42),y2-12*Math.sin(a-0.42));ctx.lineTo(x2-12*Math.cos(a+0.42),y2-12*Math.sin(a+0.42));ctx.closePath();ctx.fill()}
+ ctx.strokeStyle='#999';ctx.setLineDash([5,5]);ctx.beginPath();ctx.moveTo(B.x,B.y);ctx.lineTo(px,py);ctx.stroke();ctx.setLineDash([]);
+ ctx.strokeStyle='#b35c12';ctx.lineWidth=7;ctx.globalAlpha=0.5;ctx.beginPath();ctx.moveTo(O.x,O.y);ctx.lineTo(px,py);ctx.stroke();ctx.globalAlpha=1;
+ arrow(O.x,O.y,A.x,A.y,'#4a7fb5',3);arrow(O.x,O.y,B.x,B.y,'#3d8a4f',3);
+ ctx.fillStyle='#3d8a4f';ctx.beginPath();ctx.arc(B.x,B.y,10,0,7);ctx.fill();
+ ctx.fillStyle='#2b2620';ctx.font='bold 15px sans-serif';ctx.fillText('a',A.x+8,A.y);ctx.fillText('b',B.x+12,B.y-8);
+ document.getElementById('readout').innerHTML='点积（归一化）= <b>'+cosv.toFixed(2)+'</b> · 夹角 ≈ <b>'+ang.toFixed(0)+'°</b> · '+(cosv>0.05?'同向：a 看得见 b 那边':cosv<-0.05?'反向：背道而驰':'垂直：正好是看不见的临界');
+}
+function pos(e){const r=cv.getBoundingClientRect();const s=cv.width/r.width;const t=e.touches?e.touches[0]:e;return{x:(t.clientX-r.left)*s,y:(t.clientY-r.top)*s}}
+cv.addEventListener('pointerdown',e=>{const p=pos(e);if(Math.hypot(p.x-B.x,p.y-B.y)<40){drag=true;cv.setPointerCapture(e.pointerId)}});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const p=pos(e);B.x=Math.max(20,Math.min(cv.width-20,p.x));B.y=Math.max(20,Math.min(cv.height-20,p.y));draw()});
+cv.addEventListener('pointerup',()=>drag=false);
+draw();
+</script>
+</body></html>
