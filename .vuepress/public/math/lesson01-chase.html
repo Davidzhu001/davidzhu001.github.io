@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>向量加减法：NPC 追踪实验</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#fffdf9;color:#2b2620;padding:10px 12px}
+h3{margin:2px 0 6px;font-size:16px}
+.hint{font-size:13px;color:#7a6a52;margin:4px 0;line-height:1.6}
+svg{display:block;margin:6px auto;background:#fffefb;border:1px solid #e7ddcd;border-radius:10px;width:100%;max-width:520px;touch-action:manipulation}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}
+button{font-size:15px;padding:10px 16px;border-radius:9px;border:1.5px solid #c9b995;background:#fff;color:#2b2620;cursor:pointer;min-height:44px}
+button:active{transform:translateY(1px)}
+button.primary{background:#b35c12;border-color:#b35c12;color:#fff;font-weight:700}
+button.seg{font-size:13.5px;padding:8px 12px;min-height:40px}
+button.seg.on{background:#2f6fb2;border-color:#2f6fb2;color:#fff;font-weight:700}
+button.seg.on.bad{background:#b03a2e;border-color:#b03a2e}
+.panel{background:#faf5ea;border:1px solid #e7ddcd;border-radius:10px;padding:10px 14px;font-size:14.5px;line-height:1.75;max-width:640px;margin:0 auto}
+.panel b{color:#8a4b12}
+#warn{color:#b03a2e;font-weight:700;min-height:1.2em;text-align:center;font-size:14.5px;margin:4px 0}
+#log{text-align:center;font-size:14px;color:#4a3f30;min-height:1.3em;margin:4px 0;line-height:1.6}
+.npcc{color:#d96f1e;font-weight:700}.plc{color:#2f6fb2;font-weight:700}
+</style></head><body>
+<h3>🧭 向量加减法：NPC 追踪实验</h3>
+<p class="hint">点网格任意位置，玩家就跳到那个格点。<b>NPC 不会自动动</b>——它只在你按下按钮时，按当前位移走一步。一次只看一件事：<b>减法决定这支箭，加法决定新位置。</b></p>
+
+<div class="row" role="group" aria-label="减法规则">
+  <button class="seg on" id="ruleOk">位移 = 玩家位置 − NPC 位置</button>
+  <button class="seg" id="ruleBad">位移 = NPC 位置 − 玩家位置（反过来试试）</button>
+</div>
+
+<svg id="grid" viewBox="0 0 412 336" aria-label="坐标网格">
+  <defs>
+    <marker id="chArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b03a2e"/></marker>
+    <marker id="axArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a7a63"/></marker>
+  </defs>
+  <g id="gridlines"></g>
+  <line x1="52" y1="292" x2="404" y2="292" stroke="#8a7a63" stroke-width="1.5" marker-end="url(#axArr)"/>
+  <line x1="52" y1="292" x2="52" y2="12" stroke="#8a7a63" stroke-width="1.5" marker-end="url(#axArr)"/>
+  <text x="392" y="312" font-size="13" fill="#5a4a33" font-weight="700">x →</text>
+  <text x="30" y="24" font-size="13" fill="#5a4a33" font-weight="700">y ↑</text>
+  <line id="arrowLine" stroke="#b03a2e" stroke-width="3" marker-end="url(#chArr)"/>
+  <circle id="arrowDot" r="4" fill="#b03a2e"/>
+  <g id="npcG">
+    <circle r="11" fill="#e07b24" stroke="#fff" stroke-width="2"/>
+    <text y="26" text-anchor="middle" font-size="12" font-weight="700" fill="#d96f1e">NPC</text>
+  </g>
+  <g id="plG">
+    <circle r="11" fill="#2f6fb2" stroke="#fff" stroke-width="2"/>
+    <text y="26" text-anchor="middle" font-size="12" font-weight="700" fill="#2f6fb2">玩家</text>
+  </g>
+</svg>
+
+<div class="panel" id="readout"></div>
+<div id="warn"></div>
+<div id="log">初始状态：先看清这支箭是怎么算出来的，再按「走一半」。</div>
+
+<div class="row">
+  <button class="primary" id="btnHalf">走一半（× 0.5）</button>
+  <button class="primary" id="btnFull">走完整个位移（× 1）</button>
+  <button id="btnReset">重置</button>
+</div>
+
+<script>
+const X0=52, Y0=292, CELL=32, MAXX=10, MAXY=8;
+const svg=document.getElementById('grid'), gl=document.getElementById('gridlines');
+let s='';
+for(let i=0;i<=MAXX;i++){const x=X0+i*CELL;s+='<line x1="'+x+'" y1="'+(Y0-MAXY*CELL)+'" x2="'+x+'" y2="'+Y0+'" stroke="#eee2cc" stroke-width="1"/>';s+='<text x="'+x+'" y="'+(Y0+16)+'" font-size="10" fill="#9a8a70" text-anchor="middle">'+i+'</text>'}
+for(let j=0;j<=MAXY;j++){const y=Y0-j*CELL;s+='<line x1="'+X0+'" y1="'+y+'" x2="'+(X0+MAXX*CELL)+'" y2="'+y+'" stroke="#eee2cc" stroke-width="1"/>';if(j>0)s+='<text x="'+(X0-8)+'" y="'+(y+3)+'" font-size="10" fill="#9a8a70" text-anchor="end">'+j+'</text>'}
+gl.innerHTML=s;
+
+const HOME_NPC={x:4,y:3}, HOME_PL={x:6,y:6};
+let npc={...HOME_NPC}, player={...HOME_PL}, reversed=false;
+const $=id=>document.getElementById(id);
+const px=p=>({x:X0+p.x*CELL, y:Y0-p.y*CELL});
+const f=n=>parseFloat(n.toFixed(4)).toString();
+const pt=p=>'('+f(p.x)+', '+f(p.y)+')';
+const sub=(a,b)=>({x:a.x-b.x, y:a.y-b.y});
+const dist=(a,b)=>Math.hypot(a.x-b.x, a.y-b.y);
+const isZero=d=>Math.abs(d.x)<1e-9 && Math.abs(d.y)<1e-9;
+const curD=()=> reversed? sub(npc,player) : sub(player,npc);
+
+function render(){
+  const pn=px(npc), pp=px(player), d=curD(), tip={x:npc.x+d.x, y:npc.y+d.y}, ptip=px(tip);
+  $('npcG').setAttribute('transform','translate('+pn.x+','+pn.y+')');
+  $('plG').setAttribute('transform','translate('+pp.x+','+pp.y+')');
+  const al=$('arrowLine'), ad=$('arrowDot');
+  if(isZero(d)){ al.setAttribute('visibility','hidden'); ad.setAttribute('visibility','hidden'); }
+  else{
+    al.setAttribute('visibility','visible'); ad.setAttribute('visibility','visible');
+    al.setAttribute('x1',pn.x); al.setAttribute('y1',pn.y); al.setAttribute('x2',ptip.x); al.setAttribute('y2',ptip.y);
+    ad.setAttribute('cx',ptip.x); ad.setAttribute('cy',ptip.y);
+  }
+  const formula = reversed
+    ? 'd = NPC 位置 − 玩家位置 = '+pt(npc)+' − '+pt(player)+' = <b>'+pt(d)+'</b>'
+    : 'd = 玩家位置 − NPC 位置 = '+pt(player)+' − '+pt(npc)+' = <b>'+pt(d)+'</b>';
+  $('readout').innerHTML =
+    '<span class="npcc">NPC 位置</span> '+pt(npc)+' · <span class="plc">玩家位置</span> '+pt(player)+'<br>' +
+    '当前<b>位移</b> '+formula+'<br>' +
+    (isZero(d) ? '<b>位移为 (0, 0)，没有要走的方向</b>（两者重合，图上不画箭头）。<br>' : '') +
+    '两者<b>距离</b> = '+dist(npc,player).toFixed(2)+'（位移的长度；位移有方向、有长度，但不是单位向量）';
+  $('ruleOk').classList.toggle('on', !reversed);
+  $('ruleBad').classList.toggle('on', reversed);
+  $('ruleBad').classList.toggle('bad', reversed);
+}
+function say(msg){ $('log').innerHTML=msg; }
+function warn(msg){ $('warn').textContent=msg||''; }
+
+function move(ratio){
+  warn('');
+  const d=curD();
+  if(isZero(d)){ say('位移为 (0, 0)，没有要走的方向——这一步哪儿也不去。'); return; }
+  const step={x:d.x*ratio, y:d.y*ratio};
+  const cand={x:npc.x+step.x, y:npc.y+step.y};
+  if(cand.x<0||cand.x>MAXX||cand.y<0||cand.y>MAXY){
+    warn('这一步会走出地图：算出来是 '+pt(cand)+'，在网格外面。位置没有动，去点一个近一点的玩家位置，或切回正确规则再试。');
+    return;
+  }
+  const before=dist(npc,player), old={...npc};
+  npc=cand;
+  const after=dist(npc,player);
+  const verdict = after<before-1e-9 ? '距离从 '+before.toFixed(2)+' 变到 '+after.toFixed(2)+'，<b>变近了</b>。'
+               : after>before+1e-9 ? '距离从 '+before.toFixed(2)+' 变到 '+after.toFixed(2)+'，<b>变远了</b>。'
+               : '距离没变。';
+  const left = reversed? pt(npc)+' − '+pt(player) : pt(player)+' − '+pt(npc);
+  say('本次计算：d = '+left+' = '+pt(d)+'；step = '+pt(d)+' × '+ratio+' = '+pt(step)+'；NPC 新位置 = '+pt(old)+' + '+pt(step)+' = <b>'+pt(npc)+'</b>。'+verdict);
+  render();
+}
+$('btnHalf').addEventListener('click', ()=>move(0.5));
+$('btnFull').addEventListener('click', ()=>move(1));
+$('btnReset').addEventListener('click', ()=>{
+  npc={...HOME_NPC}; player={...HOME_PL}; reversed=false; warn('');
+  say('已重置：NPC 回到 (4, 3)，玩家回到 (6, 6)，规则恢复为 玩家 − NPC。');
+  render();
+});
+$('ruleOk').addEventListener('click', ()=>{ if(reversed){ reversed=false; warn(''); say('规则已切回：位移 = 玩家位置 − NPC 位置。看箭头——又指回玩家了。'); render(); }});
+$('ruleBad').addEventListener('click', ()=>{ if(!reversed){ reversed=true; warn(''); say('规则已切换：位移 = NPC 位置 − 玩家位置。箭头当场掉头——减法顺序一换，方向就反。'); render(); }});
+svg.addEventListener('pointerdown', e=>{
+  const r=svg.getBoundingClientRect();
+  const sx=(e.clientX-r.left)*(412/r.width), sy=(e.clientY-r.top)*(336/r.height);
+  let gx=Math.round((sx-X0)/CELL), gy=Math.round((Y0-sy)/CELL);
+  gx=Math.max(0,Math.min(MAXX,gx)); gy=Math.max(0,Math.min(MAXY,gy));
+  player={x:gx, y:gy}; warn('');
+  say('玩家移动到 '+pt(player)+'。位移按新位置重新算了一遍——按按钮走一小步看变化。');
+  render();
+});
+render();
+</script>
+</body></html>
