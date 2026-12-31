@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>不用神经网络的 AI · 狼与鹿群</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#101812;color:#eef3ea}
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 36px}h1{font-size:26px;margin:4px 0 6px}.sub{color:#b9c6b4;line-height:1.6;margin:0 0 14px}
+canvas{width:100%;height:auto;display:block;background:linear-gradient(#22351f,#172416);border:2px solid #3c5a36;border-radius:14px;touch-action:none}
+.panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:14px 0}
+.card{background:#1a2619;border:1px solid #334a30;border-radius:12px;padding:12px}.card b{display:block;margin-bottom:4px}.card p{margin:0;color:#c4d2bf;font-size:13px;line-height:1.55}
+label{font-size:13px;color:#d7e2d2;display:flex;justify-content:space-between}input[type=range]{width:100%;accent-color:#e8a33d}
+button{background:#e8a33d;color:#201505;border:0;border-radius:9px;padding:9px 14px;font-weight:700;cursor:pointer;margin-right:8px}
+.note{color:#b9c6b4;line-height:1.7;font-size:14px}.note b{color:#fff}code{background:#263624;padding:1px 5px;border-radius:5px}
+</style></head><body><div class="wrap">
+<h1>不用神经网络的 AI：狼与鹿群</h1>
+<p class="sub">没有训练，没有权重。每只鹿只算三条向量公式，再加一条「离狼太近就跑」。把鼠标（或手指）当狼，在草地上移动，看鹿群怎么自己散开、转向、再聚回来。</p>
+<canvas id="c" width="960" height="560"></canvas>
+<div class="panel">
+<div class="card"><label>分离 Separation <span id="v0"></span></label><input id="s0" type="range" min="0" max="3" step="0.1" value="1.4"><p>离太近的同伴，往反方向推。防止挤成一团。</p></div>
+<div class="card"><label>对齐 Alignment <span id="v1"></span></label><input id="s1" type="range" min="0" max="3" step="0.1" value="1.0"><p>朝邻居的平均方向转。群体同向的来源。</p></div>
+<div class="card"><label>聚合 Cohesion <span id="v2"></span></label><input id="s2" type="range" min="0" max="3" step="0.1" value="0.8"><p>朝邻居的中心靠。防止掉队。</p></div>
+<div class="card"><label>怕狼 Flee <span id="v3"></span></label><input id="s3" type="range" min="0" max="6" step="0.2" value="3.2"><p>狼进入警戒圈，逃跑向量压过其他三条。</p></div>
+</div>
+<button id="pause">暂停</button><button id="reset">重置鹿群</button>
+<p class="note"><b>原理就一句话：</b>每只鹿的新速度 = 旧速度 + 分离 + 对齐 + 聚合 + 逃跑，然后把速度限制在最小/最大之间。代码里没有任何「学」出来的东西，行为是公式相加后涌现出来的——这就是 1986 年 Craig Reynolds 的 Boids，也是游戏里鸟群、鱼群、兽群的经典做法。</p>
+<p class="note"><b>搬进 EastWorld 时：</b>鹿换成你的鹿模型，狼换成狼的状态机（巡逻→盯上→追→扑空休息），这四条向量就是鹿的移动层。你补数学练的向量加减、归一化、距离判断，正好全用在这里。</p>
+</div>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');let W=cv.width,H=cv.height;
+let deer=[],wolf={x:W*0.75,y:H*0.5},mouse=false,paused=false;
+const sliders=[0,1,2,3].map(i=>document.getElementById('s'+i));
+function sync(){sliders.forEach((s,i)=>document.getElementById('v'+i).textContent=(+s.value).toFixed(1));}
+sliders.forEach(s=>s.oninput=sync);sync();
+function reset(){deer=[];for(let i=0;i<70;i++){let a=Math.random()*6.283;deer.push({x:80+Math.random()*520,y:70+Math.random()*(H-140),vx:Math.cos(a)*2,vy:Math.sin(a)*2});}}
+reset();
+function pos(e){let r=cv.getBoundingClientRect();let t=e.touches?e.touches[0]:e;wolf.x=(t.clientX-r.left)*W/r.width;wolf.y=(t.clientY-r.top)*H/r.height;mouse=true;}
+cv.addEventListener('mousemove',pos);cv.addEventListener('touchmove',e=>{pos(e);e.preventDefault();},{passive:false});
+document.getElementById('pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'继续':'暂停';};
+document.getElementById('reset').onclick=reset;
+function step(){
+ if(!mouse){let t=Date.now()/1400;wolf.x=W/2+Math.cos(t)*300;wolf.y=H/2+Math.sin(t*1.7)*170;}
+ const [sepW,aliW,cohW,fleeW]=sliders.map(s=>+s.value);
+ for(const d of deer){
+  let sx=0,sy=0,ax=0,ay=0,cx=0,cy=0,n=0;
+  for(const o of deer){if(o===d)continue;let dx=d.x-o.x,dy=d.y-o.y,dist2=dx*dx+dy*dy;
+   if(dist2<3600){n++;ax+=o.vx;ay+=o.vy;cx+=o.x;cy+=o.y;
+    if(dist2<484&&dist2>0){let inv=1/Math.sqrt(dist2);sx+=dx*inv;sy+=dy*inv;}}}
+  let fx=sx*sepW*0.12,fy=sy*sepW*0.12;
+  if(n){fx+=((ax/n)-d.vx)*0.045*aliW;fy+=((ay/n)-d.vy)*0.045*aliW;
+        fx+=((cx/n)-d.x)*0.0016*cohW;fy+=((cy/n)-d.y)*0.0016*cohW;}
+  let dx=d.x-wolf.x,dy=d.y-wolf.y,dist=Math.hypot(dx,dy);
+  if(dist<150&&dist>0){let f=fleeW*(1-dist/150)*0.55;fx+=dx/dist*f;fy+=dy/dist*f;}
+  if(d.x<50)fx+=0.14;if(d.x>W-50)fx-=0.14;if(d.y<50)fy+=0.14;if(d.y>H-50)fy-=0.14;
+  d.vx+=fx;d.vy+=fy;
+  let sp=Math.hypot(d.vx,d.vy),max=dist<150?4.4:2.7,min=1.5;
+  if(sp>max){d.vx*=max/sp;d.vy*=max/sp;}else if(sp<min&&sp>0){d.vx*=min/sp;d.vy*=min/sp;}
+  d.x+=d.vx;d.y+=d.vy;
+ }
+}
+function draw(){
+ ctx.clearRect(0,0,W,H);
+ ctx.fillStyle='rgba(255,255,255,.045)';
+ for(let i=0;i<26;i++){ctx.beginPath();ctx.ellipse((i*173)%W,(i*97)%H,52,15,0.4,0,6.283);ctx.fill();}
+ ctx.strokeStyle='rgba(232,163,61,.35)';ctx.setLineDash([6,7]);ctx.beginPath();ctx.arc(wolf.x,wolf.y,150,0,6.283);ctx.stroke();ctx.setLineDash([]);
+ for(const d of deer){let a=Math.atan2(d.vy,d.vx);ctx.save();ctx.translate(d.x,d.y);ctx.rotate(a);
+  ctx.fillStyle='#d9b380';ctx.beginPath();ctx.moveTo(9,0);ctx.lineTo(-7,-4.5);ctx.lineTo(-4,0);ctx.lineTo(-7,4.5);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#fff3df';ctx.beginPath();ctx.arc(3,0,1.7,0,6.283);ctx.fill();ctx.restore();}
+ ctx.save();ctx.translate(wolf.x,wolf.y);ctx.fillStyle='#e8a33d';ctx.beginPath();ctx.arc(0,0,13,0,6.283);ctx.fill();
+ ctx.fillStyle='#201505';ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('狼',0,1);ctx.restore();
+ ctx.fillStyle='rgba(238,243,234,.75)';ctx.font='13px sans-serif';ctx.fillText('虚线圈 = 鹿的警戒范围',14,22);
+}
+function loop(){if(!paused)step();draw();requestAnimationFrame(loop);}loop();
+</script></body></html>

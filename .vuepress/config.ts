@@ -34,7 +34,8 @@ export default defineUserConfig({
     navbar: [
       { text: "Home", link: "/" },
       { text: "GameDevLogs", link: "/series/gamedev/" },
-      { text: "Devlogs", link: "/series/devlogs/readme.md" }
+      { text: "Devlogs", link: "/series/devlogs/readme.md" },
+      { text: "Math", link: "/series/math/" }
     ],
 
   }),
