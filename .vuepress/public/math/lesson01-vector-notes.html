@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>从一支绿箭理解向量：起点能换，长度不变</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#fffdf9;color:#2b2620;padding:10px 12px}
+h3{margin:2px 0 4px;font-size:16px}
+.sub{font-size:12.5px;color:#7a6a52;margin:0 0 6px}
+svg{display:block;margin:4px auto;background:#fffefb;border:1px solid #e7ddcd;border-radius:10px;width:100%;max-width:560px;touch-action:manipulation}
+.fade{transition:opacity .45s ease}
+.moveg{transition:transform 1.15s ease,opacity .45s ease}
+.notrans *{transition:none !important}
+.panel{background:#faf5ea;border:1px solid #e7ddcd;border-radius:10px;padding:10px 14px;max-width:640px;margin:8px auto;font-size:14.5px;line-height:1.75}
+.panel .ttl{font-weight:700;color:#8a4b12}
+.panel .formula{font-weight:700;color:#8a4b12;margin-top:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}
+button{font-size:15px;padding:10px 18px;border-radius:9px;border:1.5px solid #c9b995;background:#fff;color:#2b2620;cursor:pointer;min-height:44px}
+button:disabled{opacity:.38;cursor:default}
+button.primary{background:#b35c12;border-color:#b35c12;color:#fff;font-weight:700}
+#quiz{display:none;max-width:640px;margin:0 auto}
+#quiz details{background:#faf5ea;border:1px solid #e7ddcd;border-radius:10px;padding:8px 14px;font-size:14.5px;line-height:1.7}
+#quiz summary{cursor:pointer;font-weight:700;color:#8a4b12}
+#counter{text-align:center;font-size:13px;color:#7a6a52}
+</style></head><body>
+<h3>🟢 从一支绿箭理解向量：起点能换，长度不变</h3>
+<p class="sub">全程同一套坐标：每小格 1 单位，x 向右、y 向上。点旁边的数字是<b>位置</b>，箭旁边的数字是<b>位移</b>，不要混。</p>
+
+<svg id="stage" viewBox="0 0 340 296" aria-label="向量分步动画">
+  <defs>
+    <marker id="gArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3d8a4f"/></marker>
+    <marker id="bArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4a7fb5"/></marker>
+    <marker id="oArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97a1e"/></marker>
+    <marker id="axArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a7a63"/></marker>
+  </defs>
+  <g id="gridlines"></g>
+  <line x1="40" y1="252" x2="330" y2="252" stroke="#8a7a63" stroke-width="1.5" marker-end="url(#axArr)"/>
+  <line x1="48" y1="260" x2="48" y2="18" stroke="#8a7a63" stroke-width="1.5" marker-end="url(#axArr)"/>
+  <text x="318" y="270" font-size="12" fill="#5a4a33" font-weight="700">x</text>
+  <text x="28" y="28" font-size="12" fill="#5a4a33" font-weight="700">y</text>
+
+  <g id="gH" class="fade" opacity="0">
+    <line x1="48" y1="252" x2="92" y2="252" stroke="#9a8a70" stroke-width="2" stroke-dasharray="5 4"/>
+    <text x="70" y="242" font-size="11.5" fill="#7a6a52" text-anchor="middle">向右 1 格</text>
+  </g>
+  <g id="gV" class="fade" opacity="0">
+    <line x1="92" y1="252" x2="92" y2="120" stroke="#9a8a70" stroke-width="2" stroke-dasharray="5 4"/>
+    <text x="100" y="190" font-size="11.5" fill="#7a6a52">向上 3 格</text>
+  </g>
+
+  <line id="lnB0" x1="48" y1="252" x2="92" y2="120" stroke="#3d8a4f" stroke-width="3" pathLength="1"/>
+  <g id="ptD" class="fade" opacity="0">
+    <circle cx="92" cy="120" r="4.5" fill="#2b2620" stroke="#fff" stroke-width="1.5"/>
+    <text x="100" y="112" font-size="12.5" fill="#2b2620" font-weight="700">D：(1, 3) 位置</text>
+  </g>
+  <text id="bLab0" class="fade" x="84" y="182" font-size="12.5" fill="#3d8a4f" font-weight="700" opacity="0">b：(1, 3) 位移</text>
+
+  <g id="arrowB1" class="moveg" opacity="0">
+    <line id="lnB1" x1="48" y1="252" x2="92" y2="120" stroke="#3d8a4f" stroke-width="3"/>
+    <text id="bLab1" class="fade" x="100" y="214" font-size="12.5" fill="#3d8a4f" font-weight="700" opacity="0">b：(1, 3) 位移</text>
+  </g>
+  <g id="ptB" class="fade" opacity="0">
+    <circle cx="224" cy="208" r="4.5" fill="#2b2620" stroke="#fff" stroke-width="1.5"/>
+    <text x="216" y="230" font-size="12.5" fill="#2b2620" font-weight="700" text-anchor="end">B：(4, 1) 位置</text>
+  </g>
+  <g id="ptC" class="fade" opacity="0">
+    <circle cx="268" cy="76" r="4.5" fill="#2b2620" stroke="#fff" stroke-width="1.5"/>
+    <text x="262" y="64" font-size="12.5" fill="#2b2620" font-weight="700" text-anchor="end">C：(5, 4) 位置</text>
+  </g>
+
+  <line id="lnA" x1="48" y1="252" x2="224" y2="208" stroke="#4a7fb5" stroke-width="3" pathLength="1" opacity="0"/>
+  <text id="aLab" class="fade" x="140" y="246" font-size="12.5" fill="#4a7fb5" font-weight="700" opacity="0">a：(4, 1) 位移</text>
+
+  <line id="lnSum" x1="48" y1="252" x2="268" y2="76" stroke="#d97a1e" stroke-width="3" pathLength="1" opacity="0"/>
+  <text id="sumLab" class="fade" x="150" y="146" font-size="12.5" fill="#b35c12" font-weight="700" text-anchor="end" opacity="0">a + b：(5, 4) 位移</text>
+
+  <g id="gTri" class="fade" opacity="0">
+    <line x1="224" y1="208" x2="268" y2="208" stroke="#5a4a33" stroke-width="2" stroke-dasharray="5 4"/>
+    <line x1="268" y1="208" x2="268" y2="76" stroke="#5a4a33" stroke-width="2" stroke-dasharray="5 4"/>
+    <polyline points="254,208 254,194 268,194" fill="none" stroke="#5a4a33" stroke-width="1.5"/>
+    <text x="246" y="226" font-size="12.5" fill="#5a4a33" font-weight="700" text-anchor="middle">1 格</text>
+    <text x="278" y="146" font-size="12.5" fill="#5a4a33" font-weight="700">3 格</text>
+  </g>
+
+  <g id="arrowQ" class="moveg" opacity="0">
+    <line x1="48" y1="252" x2="92" y2="120" stroke="#3d8a4f" stroke-width="3" marker-end="url(#gArr)"/>
+  </g>
+  <g id="ptQ" class="fade" opacity="0">
+    <circle cx="136" cy="252" r="4.5" fill="#2b2620" stroke="#fff" stroke-width="1.5"/>
+    <text x="144" y="240" font-size="12.5" fill="#2b2620" font-weight="700">(2, 0) 位置</text>
+    <circle cx="180" cy="120" r="4.5" fill="#2b2620" stroke="#fff" stroke-width="1.5"/>
+    <text x="188" y="112" font-size="12.5" fill="#2b2620" font-weight="700">终点：(3, 3) 位置</text>
+  </g>
+
+  <g id="ptO">
+    <circle cx="48" cy="252" r="4.5" fill="#2b2620" stroke="#fff" stroke-width="1.5"/>
+    <text x="56" y="271" font-size="12.5" fill="#2b2620" font-weight="700">O：(0, 0) 位置</text>
+  </g>
+</svg>
+
+<div class="panel">
+  <div class="ttl" id="stepTitle"></div>
+  <div id="narr"></div>
+  <div class="formula" id="formula"></div>
+</div>
+<div id="counter"></div>
+<div class="row">
+  <button id="btnPrev">← 上一步</button>
+  <button id="btnReplay">↻ 重播这一步</button>
+  <button id="btnNext" class="primary">下一步 →</button>
+</div>
+
+<div id="quiz">
+  <div class="row"><button class="primary" id="btnQuiz">把箭平移过去验证</button></div>
+  <details>
+    <summary>展开答案</summary>
+    <p>终点是 <b>(3, 3)</b>；位移仍是 <b>(1, 3)</b>；长度仍是 <b>√10 ≈ 3.16 格</b>。起点随便换，位移和长度都不变——变的只是位置。</p>
+  </details>
+</div>
+
+<script>
+const OX=48, OY=252, CELL=44, MAXX=6, MAXY=5;
+const gl=document.getElementById('gridlines');
+let s='';
+for(let i=0;i<=MAXX;i++){const x=OX+i*CELL;s+='<line x1="'+x+'" y1="'+(OY-MAXY*CELL)+'" x2="'+x+'" y2="'+OY+'" stroke="#eee2cc" stroke-width="1"/>';if(i>0)s+='<text x="'+x+'" y="270" font-size="10" fill="#9a8a70" text-anchor="middle">'+i+'</text>'}
+for(let j=1;j<=MAXY;j++){const y=OY-j*CELL;s+='<line x1="'+OX+'" y1="'+y+'" x2="'+(OX+MAXX*CELL)+'" y2="'+y+'" stroke="#eee2cc" stroke-width="1"/>';s+='<text x="'+(OX-8)+'" y="'+(y+3)+'" font-size="10" fill="#9a8a70" text-anchor="end">'+j+'</text>'}
+gl.innerHTML=s;
+
+const $=id=>document.getElementById(id);
+const RM=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TB='translate(176px,-44px)', TQ='translate(88px,0px)';
+let timers=[];
+function later(fn,ms){ timers.push(setTimeout(fn,ms)); }
+function clearTimers(){ timers.forEach(clearTimeout); timers=[]; }
+function op(id,v){ $(id).style.opacity=v; }
+function setLine(el, dash, off, marker, opa){
+  el.style.transition='none';
+  el.style.strokeDasharray=dash; el.style.strokeDashoffset=off;
+  if(marker) el.setAttribute('marker-end',marker); else el.removeAttribute('marker-end');
+  el.style.opacity=opa;
+}
+function drawLine(el, marker, finalDash, dur){
+  el.style.opacity=1;
+  el.style.transition='none'; el.style.strokeDasharray='1'; el.style.strokeDashoffset='1'; el.removeAttribute('marker-end');
+  void el.getBoundingClientRect();
+  el.style.transition='stroke-dashoffset '+dur+'s ease'; el.style.strokeDashoffset='0';
+  later(()=>{ el.setAttribute('marker-end',marker); el.style.transition='none'; el.style.strokeDasharray=finalDash; el.style.strokeDashoffset='0'; }, dur*1000+30);
+}
+
+const TEXTS={
+ 1:{t:'第 1 步｜从原点看，b = (1, 3) 是什么？', n:'D = (1, 3) 是点的位置；b = (1, 3) 是从箭尾到箭头挪了多少。因为这次从原点出发，两个数字刚好一样。', f:''},
+ 2:{t:'第 2 步｜同一支 b，可以从别的点出发吗？', n:'起点从 (0, 0) 换成 (4, 1)，终点也换了；但还是右 1 格、上 3 格，所以它还是 b = (1, 3)。整支箭一起搬家：不旋转、不拉伸。', f:'C − B = (5, 4) − (4, 1) = (1, 3) —— 已知两个点，用减法求位移'},
+ 3:{t:'第 3 步｜为什么向量加法叫首尾相接？', n:'蓝箭的箭头是绿箭的起点。蓝加绿得到总位移，不是把两个地点相加；橙线描述起点到终点的变化，不代表一定走过那条直线。', f:'a + b = (4, 1) + (1, 3) = (5, 4)'},
+ 4:{t:'第 4 步｜为什么 b 的长度不是 1 + 3？', n:'沿两条直角边走是 4 格；沿绿色斜箭头直接走约 3.16 格。把箭平移回原点，两条直角边还是 1 和 3，所以长度没变。', f:'|b| = √(1² + 3²) = √10 ≈ 3.16 格'},
+ 5:{t:'结尾题｜先预测，再验证', n:'如果把 b 的起点移到 (2, 0)，箭头会到哪里？b 的长度会变吗？先自己想，再点「把箭平移过去验证」，最后展开答案对一对。', f:''}
+};
+let cur=1;
+
+function applyFinal(n){
+  clearTimers();
+  const st=$('stage'); st.classList.add('notrans');
+  op('gH', n===1?1:0); op('gV', n===1?1:0);
+  const b0=$('lnB0');
+  if(n===1) setLine(b0,'none','0','url(#gArr)',1);
+  else if(n===2) setLine(b0,'6 5','0','url(#gArr)','0.45');
+  else setLine(b0,'none','0','url(#gArr)',0);
+  op('ptD', n===1?1:(n===2?0.55:0));
+  op('bLab0', n===1?1:0);
+  const b1=$('arrowB1'); b1.style.transform = n>=2? TB : 'translate(0px,0px)'; op('arrowB1', n>=2?1:0);
+  $('lnB1').style.strokeWidth = (n===3||n===4)? '4.5':'3';
+  op('bLab1', (n===2||n===3)?1:0);
+  op('ptB', n>=2?1:0); op('ptC', n>=2?1:0);
+  const a=$('lnA'); if(n===3) setLine(a,'none','0','url(#bArr)',1); else setLine(a,'none','0','url(#bArr)',0);
+  op('aLab', n===3?1:0);
+  const sm=$('lnSum'); if(n===3) setLine(sm,'7 5','0','url(#oArr)',1); else setLine(sm,'none','0','url(#oArr)',0);
+  op('sumLab', n===3?1:0);
+  op('gTri', n===4?1:0);
+  const q=$('arrowQ'); q.style.transform=TB; op('arrowQ',0); op('ptQ',0);
+  st.getBoundingClientRect(); st.classList.remove('notrans');
+  showText(n);
+}
+function blank(){
+  applyFinal(1);
+  const st=$('stage'); st.classList.add('notrans');
+  op('gH',0); op('gV',0); setLine($('lnB0'),'none','0','url(#gArr)',0); op('ptD',0); op('bLab0',0);
+  st.getBoundingClientRect(); st.classList.remove('notrans');
+}
+function play(n){
+  clearTimers();
+  if(n===1){
+    blank();
+    later(()=>op('gH',1),250);
+    later(()=>op('gV',1),950);
+    later(()=>drawLine($('lnB0'),'url(#gArr)','none',0.8),1650);
+    later(()=>{ op('ptD',1); op('bLab0',1); },2350);
+  }else if(n===2){
+    applyFinal(1);
+    later(()=>{ setLine($('lnB0'),'6 5','0','url(#gArr)','0.45'); op('bLab0',0); op('ptD',0.55); },300);
+    later(()=>{
+      const b1=$('arrowB1'); b1.classList.remove('moveg'); b1.style.transform='translate(0px,0px)'; op('arrowB1',1);
+      void b1.getBoundingClientRect(); b1.classList.add('moveg'); b1.style.transform=TB;
+    },450);
+    later(()=>{ op('ptB',1); op('ptC',1); op('bLab1',1); },1750);
+  }else if(n===3){
+    applyFinal(2);
+    later(()=>drawLine($('lnA'),'url(#bArr)','none',0.8),250);
+    later(()=>{ op('aLab',1); $('lnB1').style.strokeWidth='4.5'; },950);
+    later(()=>drawLine($('lnSum'),'url(#oArr)','7 5',0.9),1250);
+    later(()=>op('sumLab',1),2250);
+  }else if(n===4){
+    applyFinal(3);
+    later(()=>{ setLine($('lnA'),'none','0','url(#bArr)',0); op('aLab',0); setLine($('lnSum'),'none','0','url(#oArr)',0); op('sumLab',0); op('bLab1',0); },250);
+    later(()=>op('gTri',1),800);
+  }else if(n===5){
+    applyFinal(4);
+    later(()=>op('gTri',0),300);
+  }
+  showText(n);
+}
+function showText(n){
+  $('stepTitle').textContent=TEXTS[n].t;
+  $('narr').textContent=TEXTS[n].n;
+  $('formula').textContent=TEXTS[n].f;
+  $('counter').textContent=n+' / 5';
+  $('btnPrev').disabled = n===1;
+  $('btnNext').disabled = n===5;
+  $('quiz').style.display = n===5? 'block':'none';
+}
+function go(n, playIt){
+  cur=n;
+  if(playIt && !RM) play(n); else applyFinal(n);
+}
+$('btnPrev').addEventListener('click', ()=>go(cur-1,false));
+$('btnNext').addEventListener('click', ()=>go(cur+1,true));
+$('btnReplay').addEventListener('click', ()=>go(cur,true));
+$('btnQuiz').addEventListener('click', ()=>{
+  const q=$('arrowQ');
+  q.classList.remove('moveg'); q.style.transform=TB; op('arrowQ',1);
+  void q.getBoundingClientRect(); q.classList.add('moveg'); q.style.transform=TQ;
+  later(()=>op('ptQ',1),1250);
+});
+applyFinal(1);
+</script>
+</body></html>
