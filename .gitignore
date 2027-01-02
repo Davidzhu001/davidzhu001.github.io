@@ -2,3 +2,4 @@
 .vuepress/.temp
 node_modules/
 .vuepress/dist/
+series/math/01.linear-algebra/playground/dice_lab
